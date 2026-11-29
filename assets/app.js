@@ -1,21 +1,22 @@
 // 첫 화면: 전국 사찰 지도와 목록. 데이터는 data/index.json(tools/build-web.mjs가 만든다).
-/* global maplibregl, JT, Visited, styleUrl, useKoreanLabels, addPinImages, PIN_OFFSET, esc */
+/* global maplibregl, JT, Visited, styleUrl, useKoreanLabels, addPinImages, PIN_OFFSET, esc, T */
 (async function () {
   const $ = (s) => document.querySelector(s);
-  const data = await (await fetch(`${JT.root}data/index.json`)).json();
+  const data = await (await fetch(`${JT.base ?? JT.root}data/index.json`)).json();
   const themeLabel = Object.fromEntries(data.themes.map((t) => [t.id, t.label]));
   const byId = new Map(data.temples.map((t) => [t.id, t]));
 
   const state = { filter: "all", region: "", query: "", selected: null };
 
   // ── 거르개 ─────────────────────────────────────────────
+  const loc = JT.locale || "ko-KR";
   const chips = [
-    ["all", "전체"], ["curated", "코스 추천"], ["templestay", "템플스테이"], ["visited", "다녀온 곳"],
+    ["all", T("all")], ["curated", T("curated")], ["templestay", T("templestay")], ["visited", T("visited")],
     ...data.themes.map((t) => [t.id, t.label]),
   ];
   $("#chips").innerHTML = chips.map(([id, label]) =>
     `<button type="button" class="chip" data-f="${id}" aria-pressed="${id === "all"}">${esc(label)}</button>`).join("");
-  $("#region").innerHTML = `<option value="">전국</option>` + data.regions.map((r) => `<option>${esc(r)}</option>`).join("");
+  $("#region").innerHTML = `<option value="">${esc(T("allRegions"))}</option>` + data.regions.map((r) => `<option>${esc(r)}</option>`).join("");
 
   $("#chips").addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
@@ -37,8 +38,8 @@
       default: if (!(t.themes || []).includes(state.filter)) return false;
     }
     if (state.query) {
-      const q = state.query.replace(/\s+/g, "");
-      const hay = (t.name + t.address + t.region).replace(/\s+/g, "");
+      const q = state.query.replace(/\s+/g, "").toLowerCase();
+      const hay = (t.name + t.address + t.region).replace(/\s+/g, "").toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -47,20 +48,20 @@
   // ── 목록 ───────────────────────────────────────────────
   function tags(t) {
     const out = [];
-    if (t.curated) out.push(`<span class="tag tag-ink">코스 추천</span>`);
-    if (t.templestay) out.push(`<span class="tag tag-gold">템플스테이</span>`);
+    if (t.curated) out.push(`<span class="tag tag-ink">${esc(T("curated"))}</span>`);
+    if (t.templestay) out.push(`<span class="tag tag-gold">${esc(T("templestay"))}</span>`);
     for (const th of t.themes || []) out.push(`<span class="tag">${esc(themeLabel[th])}</span>`);
     return out.join("");
   }
   function card(t, visited) {
     const img = t.thumb || t.image;
-    return `<a class="card" href="${JT.root}t/${t.id}/" data-id="${t.id}">
+    return `<a class="card" href="${JT.base ?? JT.root}t/${t.id}/" data-id="${t.id}">
       <div class="thumb">${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<img class="ph" src="${JT.root}assets/pin.svg" alt="">`}</div>
       <div class="body">
-        <div class="name">${esc(t.name)}${visited.has(t.id) ? `<span class="done" title="다녀옴">${JT.icons.check}</span>` : ""}</div>
+        <div class="name">${esc(t.name)}${visited.has(t.id) ? `<span class="done" title="${esc(T("visitedMark"))}">${JT.icons.check}</span>` : ""}</div>
         <div class="addr">${esc(t.address)}</div>
         ${t.summary ? `<div class="sum">${esc(t.summary)}</div>` : ""}
-        <div class="meta"><div class="tags">${tags(t)}</div>${t.n ? `<span class="trails">걷기 코스 ${t.n}</span>` : ""}</div>
+        <div class="meta"><div class="tags">${tags(t)}</div>${t.n ? `<span class="trails">${esc(T("trails", { n: t.n }))}</span>` : ""}</div>
       </div></a>`;
   }
 
@@ -68,12 +69,12 @@
   function update(fit = false) {
     const visited = Visited.all();
     list = data.temples.filter((t) => matches(t, visited))
-      .sort((a, b) => (b.curated ? 1 : 0) - (a.curated ? 1 : 0) || a.name.localeCompare(b.name, "ko"));
-    $("#count").textContent = `${list.length.toLocaleString("ko-KR")}곳`;
+      .sort((a, b) => (b.curated ? 1 : 0) - (a.curated ? 1 : 0) || a.name.localeCompare(b.name, loc));
+    $("#count").textContent = T("count", { n: list.length.toLocaleString(loc) });
     $("#list").innerHTML = list.length ? list.map((t) => card(t, visited)).join("")
-      : `<p class="empty">조건에 맞는 사찰이 없어요.</p>`;
+      : `<p class="empty">${esc(T("empty"))}</p>`;
     const done = data.temples.filter((t) => visited.has(t.id)).length;
-    $("#progress").textContent = `전국 사찰 ${data.temples.length.toLocaleString("ko-KR")}곳 중 ${done}곳을 다녀왔어요`;
+    $("#progress").textContent = T("progress", { total: data.temples.length.toLocaleString(loc), done });
     $("#bar").style.width = `${(done / data.temples.length) * 100}%`;
     if (map?.getSource("temples")) {
       map.getSource("temples").setData(features(list, visited));
@@ -176,7 +177,7 @@
     const box = $("#preview");
     if (!id) { box.hidden = true; box.innerHTML = ""; return; }
     const t = byId.get(id);
-    box.innerHTML = `<button type="button" class="close" aria-label="닫기">${JT.icons.close}</button>${card(t, Visited.all())}`;
+    box.innerHTML = `<button type="button" class="close" aria-label="${esc(T("close"))}">${JT.icons.close}</button>${card(t, Visited.all())}`;
     box.hidden = false;
     box.querySelector(".close").onclick = () => select(null);
     if (fly) map.flyTo({ center: [t.lng, t.lat], zoom: Math.max(map.getZoom(), 12.5) });
@@ -186,7 +187,7 @@
   $("#toggle").addEventListener("click", () => {
     const toList = !document.body.classList.contains("show-list");
     document.body.classList.toggle("show-list", toList);
-    $("#toggle").innerHTML = toList ? `${JT.icons.map}<span>지도</span>` : `${JT.icons.list}<span>목록</span>`;
+    $("#toggle").innerHTML = toList ? `${JT.icons.map}<span>${esc(T("map"))}</span>` : `${JT.icons.list}<span>${esc(T("list"))}</span>`;
     if (!toList) map.resize();
   });
 

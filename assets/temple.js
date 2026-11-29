@@ -1,5 +1,5 @@
 // 사찰 페이지: 걷기 코스 지도와 "다녀왔어요" 표시. 글은 tools/build-web.mjs가 HTML로 미리 써 둔다.
-/* global maplibregl, JT, Visited, styleUrl, useKoreanLabels, addPinImages, PIN_OFFSET, TRAIL_COLORS */
+/* global maplibregl, JT, Visited, styleUrl, useKoreanLabels, addPinImages, PIN_OFFSET, TRAIL_COLORS, T */
 (function () {
   const t = JSON.parse(document.getElementById("temple-data").textContent);
 
@@ -7,7 +7,7 @@
   const btn = document.getElementById("visit");
   const paint = (on) => {
     btn.setAttribute("aria-pressed", on);
-    btn.querySelector("span").textContent = on ? "다녀왔어요" : "다녀왔어요로 표시";
+    btn.querySelector("span").textContent = on ? T("isVisited") : T("markVisited");
   };
   paint(Visited.has(t.id));
   btn.addEventListener("click", () => {
@@ -21,10 +21,10 @@
     const url = location.href.split("#")[0];
     const title = share.dataset.title;
     try {
-      if (navigator.share) { await navigator.share({ title: `${title} | 절따라`, url }); return; }
+      if (navigator.share) { await navigator.share({ title: T("shareTitle", { name: title }), url }); return; }
       await navigator.clipboard.writeText(url);
-      share.querySelector("span").textContent = "주소를 복사했어요";
-      setTimeout(() => { share.querySelector("span").textContent = "공유"; }, 2000);
+      share.querySelector("span").textContent = T("copied");
+      setTimeout(() => { share.querySelector("span").textContent = T("share"); }, 2000);
     } catch { /* 공유 창을 닫은 경우 */ }
   });
 
