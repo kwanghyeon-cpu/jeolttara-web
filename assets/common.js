@@ -17,8 +17,28 @@ const Visited = {
   },
 };
 
-/** 앱(ui/TempleMap.kt)과 같은 MapTiler 아웃도어 지도. 사찰 표지가 잘 보이도록 늘 밝은 지도를 쓴다. */
-const styleUrl = () => `https://api.maptiler.com/maps/outdoor-v2/style.json?key=${JT.key}`;
+/** 대체 지도(앱의 data/MapSource.kt와 같다): 키 없는 OpenFreeMap. MapTiler가 403·429를 돌려주면 6시간 동안 이것을 쓴다. */
+const FALLBACK_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+const MAPTILER_BLOCK_KEY = "jeolttara.maptilerBlockedUntil";
+const MAPTILER_BLOCK_MS = 6 * 60 * 60 * 1000;
+const mapTilerBlocked = () => { try { return Date.now() < +(localStorage.getItem(MAPTILER_BLOCK_KEY) || 0); } catch { return false; } };
+const usingFallback = () => !JT.key || mapTilerBlocked();
+
+/** 앱(ui/TempleMap.kt)과 같은 MapTiler 아웃도어 지도. 사찰 표지가 잘 보이도록 늘 밝은 지도를 쓴다. 막혔으면 대체 지도. */
+const styleUrl = () => usingFallback() ? FALLBACK_STYLE : `https://api.maptiler.com/maps/outdoor-v2/style.json?key=${JT.key}`;
+
+/** 묶음 숫자 글꼴: 스타일이 가진 글꼴만(OpenFreeMap은 Noto Sans만 있다). */
+const boldFont = () => usingFallback() ? ["Noto Sans Bold"] : ["Roboto Bold", "Noto Sans Bold"];
+
+/** MapTiler가 막혔다고(403 키·출처 거부, 429 사용량 초과) 답하면 기록하고 한 번 새로 고쳐 대체 지도로 연다. */
+function watchMapTiler(map) {
+  map.on("error", (e) => {
+    const err = e && e.error;
+    if (usingFallback() || !err || ![403, 429].includes(err.status) || !/maptiler\.com/.test(err.url || "")) return;
+    try { localStorage.setItem(MAPTILER_BLOCK_KEY, String(Date.now() + MAPTILER_BLOCK_MS)); } catch { return; }
+    location.reload();
+  });
+}
 
 /** 코스 선 색(앱의 TrailColors와 같다). */
 const TRAIL_COLORS = ["#A67C3D", "#3F5A73", "#9A5640", "#55745F"];

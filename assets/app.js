@@ -1,5 +1,5 @@
 // 첫 화면: 전국 사찰 지도와 목록. 데이터는 data/index.json(tools/build-web.mjs가 만든다).
-/* global maplibregl, JT, Visited, styleUrl, useKoreanLabels, addPinImages, PIN_OFFSET, esc, T */
+/* global maplibregl, JT, Visited, styleUrl, watchMapTiler, boldFont, useKoreanLabels, addPinImages, PIN_OFFSET, esc, T */
 (async function () {
   const $ = (s) => document.querySelector(s);
   const data = await (await fetch(`${JT.base ?? JT.root}data/index.json`)).json();
@@ -115,6 +115,7 @@
     maxBounds: [[122, 32], [133, 39.6]],
     attributionControl: { compact: true },
   });
+  watchMapTiler(map);
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
   map.addControl(new maplibregl.GeolocateControl({ fitBoundsOptions: { maxZoom: 11 } }), "top-right");
 
@@ -135,7 +136,7 @@
       id: "cluster-count", type: "symbol", source: "temples", filter: ["has", "point_count"],
       layout: {
         "text-field": ["to-string", ["get", "point_count_abbreviated"]],
-        "text-font": ["Roboto Bold", "Noto Sans Bold"],
+        "text-font": boldFont(),
         "text-size": 12,
         "text-allow-overlap": true,
       },

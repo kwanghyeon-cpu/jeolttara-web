@@ -1,5 +1,5 @@
 // 사찰 페이지: 걷기 코스 지도와 "다녀왔어요" 표시. 글은 tools/build-web.mjs가 HTML로 미리 써 둔다.
-/* global maplibregl, JT, Visited, styleUrl, useKoreanLabels, addPinImages, PIN_OFFSET, TRAIL_COLORS, T */
+/* global maplibregl, JT, Visited, styleUrl, watchMapTiler, useKoreanLabels, addPinImages, PIN_OFFSET, TRAIL_COLORS, T */
 (function () {
   const t = JSON.parse(document.getElementById("temple-data").textContent);
 
@@ -38,6 +38,7 @@
     cooperativeGestures: true,
     attributionControl: { compact: true },
   });
+  watchMapTiler(map);
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
   map.addControl(new maplibregl.FullscreenControl(), "top-right");
 
